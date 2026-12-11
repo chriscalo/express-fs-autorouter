@@ -4,7 +4,6 @@ import globby from "globby";
 import express from "express";
 
 const defaults = {
-  // rename to filePattern?
   pattern: "**/*.js",
 };
 
@@ -28,7 +27,6 @@ export default function autoRouter(dir = process.cwd(), options) {
   
   const pattern = join(dir, options.pattern);
   
-  // FIXME: make this async
   const filePaths = globby.sync(pattern);
   
   const app = express();
