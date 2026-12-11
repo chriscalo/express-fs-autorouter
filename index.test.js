@@ -15,8 +15,12 @@ const ERROR_MESSAGE_LINE = /^Error: (?<message>.+)$/m;
 
 describe("exports", () => {
   test("exports required functions", () => {
-    assert.strictEqual(typeof defaultExport, "function");
-    assert.strictEqual(typeof autoRouter, "function");
+    const expected = { default: "function", autoRouter: "function" };
+    const actual = {
+      default: typeof defaultExport,
+      autoRouter: typeof autoRouter,
+    };
+    assert.deepStrictEqual(actual, expected);
   });
   
   test("exports the same function by default and by name", () => {
