@@ -44,7 +44,7 @@ export default function autoRouter(dir = process.cwd(), options) {
   }
   
   return app;
-}
+};
 
 export { autoRouter };
 

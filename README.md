@@ -63,7 +63,7 @@ default export:
 ``` js
 export default function sayHello(req, res) {
   res.send("Hello, World!");
-}
+};
 ```
 
 Handler files load in the background after `autoRouter()` returns. A request

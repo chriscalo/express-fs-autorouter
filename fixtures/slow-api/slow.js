@@ -5,4 +5,4 @@ await delay(200);
 
 export default function slow(req, res) {
   res.json({ handler: "slow" });
-}
+};

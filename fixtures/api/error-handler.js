@@ -2,4 +2,4 @@
 // this file’s route passes every request on.
 export default function errorHandler(error, req, res, next) {
   res.status(500).json({ handler: "error-handler" });
-}
+};
