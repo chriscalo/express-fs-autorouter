@@ -6,15 +6,15 @@
     "url": "https://github.com/chriscalo/express-fs-autorouter"
   },
   "main": "index.js",
+  "scripts": {
+    "test": "node --test test/autorouter.test.js"
+  },
   "author": {
     "name": "Chris Calo",
     "url": "https://github.com/chriscalo"
   },
   "dependencies": {
-    "express": "^4.17.1",
+    "express": "^5.3.0",
     "globby": "^11.0.3"
-  },
-  "resolutions": {
-    "proxy-addr": "^2.0.8"
   }
 }

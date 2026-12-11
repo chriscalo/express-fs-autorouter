@@ -75,6 +75,7 @@ function addRouteParams(path) {
     .split("/")
     .map(withRouteParams)
     .join("/");
+  parsed.base = escapePathSyntax(parsed.base);
   
   return unparse(parsed);
 }
@@ -90,6 +91,14 @@ function withRouteParams(dir) {
     const { name } = match.groups;
     return `:${name}`;
   } else {
-    return dir;
+    return escapePathSyntax(dir);
   }
+}
+
+// Express 5 route paths (path-to-regexp v8) give these characters a meaning
+// and reject some of them outright, so a file named `odd(name).js` would throw
+// when the router is created. Escape them so file and folder names are matched
+// literally; only `[name]` folders become route parameters.
+function escapePathSyntax(name) {
+  return name.replace(/[:*?+!(){}[\]\\]/g, "\\$&");
 }

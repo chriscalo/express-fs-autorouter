@@ -24,6 +24,10 @@ router to automatically map URL paths to corresponding files:
 /accounts/:id/  =>  api/accounts/[id]/index.js
 ```
 
+Folder names in square brackets become route parameters. Every other file and
+folder name is matched literally, even if it contains characters that Express
+route paths treat as syntax, such as `(`, `)`, `*` or `:`.
+
 ## Installation
 
 ``` sh
@@ -31,6 +35,9 @@ yarn add express-fs-autorouter
 # OR
 npm install express-fs-autorouter
 ```
+
+`express-fs-autorouter` uses Express 5, which needs Node.js 18 or later. Use it
+in an Express 5 app.
 
 ## Usage
 
@@ -61,6 +68,9 @@ module.exports = (req, res) => {
 };
 ```
 
+Handlers can be `async`. As in any Express 5 app, if an `async` handler throws
+or returns a rejected promise, the error goes to your error-handling middleware.
+
 You can also export an `express()` subapp instance, which has the same
 `(req, res, next)` signature, but due to [how Express works][express-bug], this
 will not work with parameterized folders like in `/accounts/[id]/index.js`:
@@ -74,7 +84,8 @@ const handler = express();
 module.exports = handler;
 
 handler
-  .route("*")
+  // match every path, including the sub-app's own root
+  .route("/{*splat}")
   // this example only handles GET requests
   .get((req, res) => {
     res.send("Hello, World!");
