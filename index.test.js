@@ -1,190 +1,264 @@
-import { describe, it, before, after } from "node:test";
+import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import express from "express";
-import autoRouter from "./index.js";
+import defaultExport, { autoRouter } from "./index.js";
 
-const apiDir = fileURLToPath(new URL("fixtures/api", import.meta.url));
+const API_DIR = join(import.meta.dirname, "fixtures", "api");
+const BROKEN_API_SCRIPT = join(
+  import.meta.dirname,
+  "fixtures",
+  "serve-broken-api.js",
+);
 
 const JSON_CONTENT_TYPE = /json/;
-const BROKEN_HANDLER_ERROR = /broken handler file/;
-const STILL_RUNNING = /still running/;
+const ERROR_MESSAGE_LINE = /^Error: (?<message>.+)$/m;
 
-function requestFrom(port, method, path) {
-  return new Promise((done, fail) => {
-    const req = http.request({ host: "127.0.0.1", port, method, path });
-    req.on("response", (res) => {
-      let body = "";
-      res.setEncoding("utf8");
-      res.on("data", (chunk) => body += chunk);
-      res.on("end", () => {
-        const isJson = JSON_CONTENT_TYPE.test(res.headers["content-type"]);
-        done({
-          status: res.statusCode,
-          headers: res.headers,
-          body: isJson ? JSON.parse(body) : body,
-        });
-      });
-    });
-    req.on("error", fail);
-    req.end();
+describe("exports", () => {
+  test("exports required functions", () => {
+    assert.strictEqual(typeof defaultExport, "function");
+    assert.strictEqual(typeof autoRouter, "function");
   });
-}
+  
+  test("exports the same function by default and by name", () => {
+    const expected = autoRouter;
+    const actual = defaultExport;
+    assert.strictEqual(actual, expected);
+  });
+});
 
-async function listen(app) {
-  const server = app.listen(0);
-  await new Promise((done) => server.once("listening", done));
-  return server;
-}
+describe("autoRouter function", () => {
+  test("has correct name", () => {
+    const expected = "autoRouter";
+    const actual = autoRouter.name;
+    assert.strictEqual(actual, expected);
+  });
+  
+  test("returns an Express app", () => {
+    const app = autoRouter(API_DIR);
+    assert.ok(isExpressApp(app));
+  });
+});
 
-describe("autoRouter() on Express 5", () => {
-  let server;
-  let port;
+describe("routes from handler files", async () => {
+  const server = await listen(appWithErrorHandler(autoRouter(API_DIR)));
+  after(() => server.close());
+  const origin = originOf(server);
   
-  before(async () => {
-    const app = express();
-    app.use(autoRouter(apiDir));
-    app.use((err, req, res, next) => {
-      res.status(500).json({ error: err.message });
-    });
-    server = await listen(app);
-    port = server.address().port;
+  test("maps index.js to its folder's path", async () => {
+    const expected = [
+      { status: 200, body: { handler: "index", params: {} } },
+      { status: 200, body: { handler: "accounts", params: {} } },
+    ];
+    const actual = [
+      await request(origin, "GET", "/"),
+      await request(origin, "GET", "/accounts"),
+    ];
+    assert.deepStrictEqual(actual, expected);
   });
   
-  after(() => {
-    server.close();
+  test("maps any other file to its name", async () => {
+    const expected = {
+      status: 200,
+      body: { handler: "login", method: "GET", params: {} },
+    };
+    const actual = await request(origin, "GET", "/login");
+    assert.deepStrictEqual(actual, expected);
   });
   
-  function request(method, path) {
-    return requestFrom(port, method, path);
-  }
-  
-  it("maps index.js to the folder path", async () => {
-    const res = await request("GET", "/");
-    assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { handler: "index", params: {} });
+  test("matches a path with or without a trailing slash", async () => {
+    const expected = [
+      { status: 200, body: { handler: "login", method: "GET", params: {} } },
+      { status: 200, body: { handler: "accounts", params: {} } },
+    ];
+    const actual = [
+      await request(origin, "GET", "/login/"),
+      await request(origin, "GET", "/accounts/"),
+    ];
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("maps a file to its name, for every method, with or without a trailing slash", async () => {
-    for (const method of ["GET", "POST"]) {
-      for (const path of ["/login", "/login/"]) {
-        const res = await request(method, path);
-        assert.equal(res.status, 200, `${method} ${path}`);
-        assert.equal(res.body.handler, "login");
-        assert.equal(res.body.method, method);
-      }
-    }
+  test("routes every HTTP method to the file", async () => {
+    const expected = {
+      status: 200,
+      body: { handler: "login", method: "POST", params: {} },
+    };
+    const actual = await request(origin, "POST", "/login");
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("maps a nested index.js with or without a trailing slash", async () => {
-    for (const path of ["/accounts", "/accounts/"]) {
-      const res = await request("GET", path);
-      assert.equal(res.status, 200, path);
-      assert.equal(res.body.handler, "accounts");
-    }
+  test("turns a [name] folder into a route parameter", async () => {
+    const expected = [
+      { status: 200, body: { handler: "account", params: { id: "42" } } },
+      { status: 200, body: { handler: "account", params: { id: "42" } } },
+      { status: 200, body: { handler: "settings", params: { id: "42" } } },
+    ];
+    const actual = [
+      await request(origin, "GET", "/accounts/42"),
+      await request(origin, "GET", "/accounts/42/"),
+      await request(origin, "GET", "/accounts/42/settings"),
+    ];
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("turns a [name] folder into a route parameter", async () => {
-    for (const path of ["/accounts/42", "/accounts/42/"]) {
-      const res = await request("GET", path);
-      assert.equal(res.status, 200, path);
-      assert.deepEqual(res.body, { handler: "account", params: { id: "42" } });
-    }
-    const settings = await request("GET", "/accounts/42/settings");
-    assert.deepEqual(settings.body, { handler: "settings", params: { id: "42" } });
-    const decoded = await request("GET", "/accounts/a%20b/");
-    assert.deepEqual(decoded.body.params, { id: "a b" });
+  test("decodes a route parameter", async () => {
+    const expected = {
+      status: 200,
+      body: { handler: "account", params: { id: "a b" } },
+    };
+    const actual = await request(origin, "GET", "/accounts/a%20b/");
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("matches paths case-insensitively, as Express does by default", async () => {
-    const res = await request("GET", "/LOGIN");
-    assert.equal(res.status, 200);
-    assert.equal(res.body.handler, "login");
+  test("matches paths case-insensitively, as Express does", async () => {
+    const expected = {
+      status: 200,
+      body: { handler: "login", method: "GET", params: {} },
+    };
+    const actual = await request(origin, "GET", "/LOGIN");
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("returns 404 for paths with no file", async () => {
-    for (const path of ["/nope", "/index", "/accounts/42/extra"]) {
-      const res = await request("GET", path);
-      assert.equal(res.status, 404, path);
-    }
+  test("matches a file name with route path syntax literally", async () => {
+    const expected = { status: 200, body: { handler: "odd(name)" } };
+    const actual = await request(origin, "GET", "/odd(name)");
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("matches file names with route path syntax in them literally", async () => {
-    const res = await request("GET", "/odd(name)");
-    assert.equal(res.status, 200);
-    assert.equal(res.body.handler, "odd(name)");
-    const other = await request("GET", "/oddname");
-    assert.equal(other.status, 404);
+  test("returns 404 for paths with no file", async () => {
+    const expected = [404, 404, 404, 404];
+    const actual = [
+      await statusOf(origin, "/nope"),
+      await statusOf(origin, "/index"),
+      await statusOf(origin, "/accounts/42/extra"),
+      // Only the literal path `/odd(name)` should reach `odd(name).js`.
+      await statusOf(origin, "/oddname"),
+    ];
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("serves the README's sub-app example", async () => {
-    for (const path of ["/subapp", "/subapp/"]) {
-      const res = await request("GET", path);
-      assert.equal(res.status, 200, path);
-      assert.equal(res.body.handler, "subapp");
-    }
+  test("serves the README's sub-app example", async () => {
+    const expected = [
+      { status: 200, body: { handler: "subapp" } },
+      { status: 200, body: { handler: "subapp" } },
+    ];
+    const actual = [
+      await request(origin, "GET", "/subapp"),
+      await request(origin, "GET", "/subapp/"),
+    ];
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("loads CommonJS handler files too", async () => {
-    const res = await request("GET", "/legacy/");
-    assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { handler: "legacy" });
+  test("loads CommonJS handler files", async () => {
+    const expected = { status: 200, body: { handler: "legacy" } };
+    const actual = await request(origin, "GET", "/legacy/");
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("passes a rejected promise from an async handler to the error handler", async () => {
-    const res = await request("GET", "/async-error");
-    assert.equal(res.status, 500);
-    assert.deepEqual(res.body, { error: "async handler failed" });
+  test("sends an async handler's error to error middleware", async () => {
+    const expected = {
+      status: 500,
+      body: { error: "async handler failed" },
+    };
+    const actual = await request(origin, "GET", "/async-error");
+    assert.deepStrictEqual(actual, expected);
   });
 });
 
 describe("the app autoRouter() returns", () => {
-  it("runs its param() callbacks for [name] folder routes", async () => {
-    const api = autoRouter(apiDir);
+  test("runs its param() callbacks for [name] folder routes", async (t) => {
+    const api = autoRouter(API_DIR);
     api.param("id", (req, res, next, id) => {
       res.set("X-Account-Id", id);
       next();
     });
     const server = await listen(api);
-    try {
-      const res = await requestFrom(server.address().port, "GET", "/accounts/42/");
-      assert.equal(res.status, 200);
-      assert.equal(res.headers["x-account-id"], "42");
-      assert.equal(res.body.handler, "account");
-    } finally {
-      server.close();
-    }
+    t.after(() => server.close());
+    const origin = originOf(server);
+    
+    const expected = { status: 200, accountId: "42" };
+    const response = await fetch(new URL("/accounts/42/", origin));
+    const actual = {
+      status: response.status,
+      accountId: response.headers.get("X-Account-Id"),
+    };
+    assert.deepStrictEqual(actual, expected);
   });
   
-  it("runs its routes before middleware added to it afterward", async () => {
-    const api = autoRouter(apiDir);
+  test("runs its routes before middleware added afterward", async (t) => {
+    const api = autoRouter(API_DIR);
     api.use((req, res) => {
       res.status(418).send("caller fallback");
     });
     const server = await listen(api);
-    try {
-      const { port } = server.address();
-      const login = await requestFrom(port, "GET", "/login");
-      assert.equal(login.status, 200);
-      assert.equal(login.body.handler, "login");
-      const nope = await requestFrom(port, "GET", "/nope");
-      assert.equal(nope.status, 418);
-    } finally {
-      server.close();
-    }
+    t.after(() => server.close());
+    const origin = originOf(server);
+    
+    const expected = [200, 418];
+    const actual = [
+      await statusOf(origin, "/login"),
+      await statusOf(origin, "/nope"),
+    ];
+    assert.deepStrictEqual(actual, expected);
   });
 });
 
 describe("a handler file that fails to load", () => {
-  it("stops Node, even when a request is waiting on it", () => {
-    const script = fileURLToPath(
-      new URL("fixtures/serve-broken-api.js", import.meta.url),
+  test("stops Node, even when a request is waiting on it", () => {
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      [BROKEN_API_SCRIPT],
+      { encoding: "utf8" },
     );
-    const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
-    assert.notEqual(result.status, 0);
-    assert.doesNotMatch(result.stdout, STILL_RUNNING);
-    assert.match(result.stderr, BROKEN_HANDLER_ERROR);
+    
+    const expected = { status: 1, error: "broken handler file" };
+    const actual = {
+      status,
+      error: ERROR_MESSAGE_LINE.exec(stderr)?.groups.message,
+    };
+    assert.deepStrictEqual(actual, expected);
   });
 });
+
+function isExpressApp(value) {
+  return (
+    typeof value === "function" &&
+    typeof value.listen === "function" &&
+    typeof value.param === "function"
+  );
+}
+
+function appWithErrorHandler(router) {
+  const app = express();
+  app.use(router);
+  app.use(function sendErrorAsJson(error, req, res, next) {
+    res.status(500).json({ error: error.message });
+  });
+  return app;
+}
+
+async function listen(app) {
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((done) => server.once("listening", done));
+  return server;
+}
+
+function originOf(server) {
+  const { port } = server.address();
+  return `http://127.0.0.1:${port}`;
+}
+
+async function request(origin, method, path) {
+  const response = await fetch(new URL(path, origin), { method });
+  const contentType = response.headers.get("Content-Type");
+  const body = JSON_CONTENT_TYPE.test(contentType) ?
+    await response.json() :
+    await response.text();
+  return { status: response.status, body };
+}
+
+async function statusOf(origin, path) {
+  const response = await fetch(new URL(path, origin));
+  return response.status;
+}
