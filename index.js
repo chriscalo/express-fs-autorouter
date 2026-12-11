@@ -48,8 +48,6 @@ export default function autoRouter(dir = process.cwd(), options) {
 
 export { autoRouter };
 
-// Handler files can be ES modules (`export default`) or CommonJS
-// (`module.exports`); either way, import() puts the handler on `default`.
 async function importHandler(filePath) {
   const handlerModule = await import(pathToFileURL(filePath).href);
   const handler = handlerModule.default;

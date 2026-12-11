@@ -148,12 +148,6 @@ describe("routes from handler files", async () => {
     assert.deepStrictEqual(actual, expected);
   });
   
-  test("loads CommonJS handler files", async () => {
-    const expected = { status: 200, body: { handler: "legacy" } };
-    const actual = await request(origin, "GET", "/legacy/");
-    assert.deepStrictEqual(actual, expected);
-  });
-  
   test("passes requests on when a file exports an error handler", async () => {
     const expected = 404;
     const actual = await statusOf(origin, "/error-handler");

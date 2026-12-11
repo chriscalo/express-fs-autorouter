@@ -66,9 +66,6 @@ export default function sayHello(req, res) {
 }
 ```
 
-Handler files can also be CommonJS modules that set `module.exports` to the
-handler function.
-
 Handler files load in the background after `autoRouter()` returns. A request
 that arrives before its file has loaded waits for it. If a handler file fails to
 load, Node stops with that file’s error.
