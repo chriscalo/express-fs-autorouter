@@ -1,10 +1,11 @@
-// Serves broken-api/ and sends a request that waits on the broken handler
-// file while it loads. Prints "still running" if Node doesn't stop.
+// Serves broken-api/, whose one handler file fails to load, and sends a request
+// while that file is still loading. If Node keeps running anyway, this prints
+// "still running" after 2 seconds and exits without an error.
+import { join } from "node:path";
 import express from "express";
-import { fileURLToPath } from "node:url";
 import autoRouter from "../index.js";
 
-const dir = fileURLToPath(new URL("broken-api", import.meta.url));
+const dir = join(import.meta.dirname, "broken-api");
 const app = express();
 app.use(autoRouter(dir));
 
