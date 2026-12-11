@@ -1,8 +1,8 @@
 // The sub-app example from the README.
-const express = require("express");
+import express from "express";
 
 const handler = express();
-module.exports = handler;
+export default handler;
 
 handler
   .route("/{*splat}")

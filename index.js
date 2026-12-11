@@ -1,13 +1,24 @@
-const { join, parse, relative, sep } = require("path");
-const globby = require("globby");
-const express = require("express");
+import { join, parse, relative } from "node:path";
+import { pathToFileURL } from "node:url";
+import globby from "globby";
+import express from "express";
 
 const defaults = {
   // rename to filePattern?
   pattern: "**/*.js",
 };
 
-module.exports = function autoRouter(dir=process.cwd(), options) {
+// A folder named in square brackets, like `[id]`, is a route parameter.
+const ROUTE_PARAM_FOLDER = /\[(?<name>.*)\]/;
+
+const BACKSLASHES = /\\/g;
+
+// Express 5 route paths (path-to-regexp v8) give these characters a meaning
+// and reject some of them outright, so a file named `odd(name).js` would throw
+// when the route is added.
+const ROUTE_PATH_SYNTAX_CHARS = /[:*?+!(){}[\]\\]/g;
+
+export default function autoRouter(dir = process.cwd(), options) {
   
   options = {
     ...defaults,
@@ -20,23 +31,40 @@ module.exports = function autoRouter(dir=process.cwd(), options) {
   const filePaths = globby.sync(pattern);
   
   const app = express();
-  configureApp(app, filePaths);
+  const router = express.Router();
+  
+  // Handler files load with import(), which is asynchronous, so requests that
+  // arrive before every handler has loaded wait for them.
+  const routesLoaded = addRoutes(router, filePaths);
+  app.use(async function waitForRoutes(req, res, next) {
+    await routesLoaded;
+    next();
+  });
+  app.use(router);
+  
   return app;
   
-  async function configureApp(app, filePaths) {
+  async function addRoutes(router, filePaths) {
+    const routes = await Promise.all(filePaths.map(async (filePath) => ({
+      filePath,
+      browserPath: toBrowserPath(filePath, dir),
+      handler: await importHandler(filePath),
+    })));
     
-    for (const filePath of filePaths) {
-      const config = {
-        filePath,
-        browserPath: toBrowserPath(filePath, dir),
-        module: require(filePath),
-      };
-      
-      app.all(config.browserPath, config.module);
+    for (const { browserPath, handler } of routes) {
+      router.all(browserPath, handler);
     }
-    
   }
-};
+}
+
+export { autoRouter };
+
+// Handler files can be ES modules (`export default`) or CommonJS
+// (`module.exports`); either way, import() puts the handler on `default`.
+async function importHandler(filePath) {
+  const handlerModule = await import(pathToFileURL(filePath).href);
+  return handlerModule.default;
+}
 
 function toBrowserPath(filePath, dir) {
   let browserPath = fileSystemToBrowserPath(filePath, dir);
@@ -55,7 +83,7 @@ function fileSystemToBrowserPath(filePath, root) {
 
 // force forward slashes because this is for a browser context
 function toForwardSlashes(path) {
-  return String(path).replace(/\\/g, "/");
+  return String(path).replace(BACKSLASHES, "/");
 }
 
 function removeIndexAndExtension(path) {
@@ -85,8 +113,7 @@ function unparse(pathObject) {
 }
 
 function withRouteParams(dir) {
-  const pattern = /\[(?<name>.*)\]/;
-  const match = pattern.exec(dir);
+  const match = ROUTE_PARAM_FOLDER.exec(dir);
   if (match) {
     const { name } = match.groups;
     return `:${name}`;
@@ -95,10 +122,8 @@ function withRouteParams(dir) {
   }
 }
 
-// Express 5 route paths (path-to-regexp v8) give these characters a meaning
-// and reject some of them outright, so a file named `odd(name).js` would throw
-// when the router is created. Escape them so file and folder names are matched
-// literally; only `[name]` folders become route parameters.
+// Escape route path syntax so file and folder names are matched literally;
+// only `[name]` folders become route parameters.
 function escapePathSyntax(name) {
-  return name.replace(/[:*?+!(){}[\]\\]/g, "\\$&");
+  return name.replace(ROUTE_PATH_SYNTAX_CHARS, "\\$&");
 }

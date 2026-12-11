@@ -1,11 +1,13 @@
-const { describe, it, before, after } = require("node:test");
-const assert = require("node:assert/strict");
-const http = require("node:http");
-const { resolve } = require("node:path");
-const express = require("express");
-const autoRouter = require("..");
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import autoRouter from "../index.js";
 
-const apiDir = resolve(__dirname, "fixtures", "api");
+const apiDir = fileURLToPath(new URL("fixtures/api", import.meta.url));
+
+const JSON_CONTENT_TYPE = /json/;
 
 describe("autoRouter() on Express 5", () => {
   let server;
@@ -34,7 +36,7 @@ describe("autoRouter() on Express 5", () => {
         res.setEncoding("utf8");
         res.on("data", (chunk) => body += chunk);
         res.on("end", () => {
-          const isJson = /json/.test(res.headers["content-type"]);
+          const isJson = JSON_CONTENT_TYPE.test(res.headers["content-type"]);
           done({ status: res.statusCode, body: isJson ? JSON.parse(body) : body });
         });
       });
@@ -107,6 +109,12 @@ describe("autoRouter() on Express 5", () => {
       assert.equal(res.status, 200, path);
       assert.equal(res.body.handler, "subapp");
     }
+  });
+  
+  it("loads CommonJS handler files too", async () => {
+    const res = await request("GET", "/legacy/");
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { handler: "legacy" });
   });
   
   it("passes a rejected promise from an async handler to the error handler", async () => {

@@ -36,8 +36,8 @@ yarn add express-fs-autorouter
 npm install express-fs-autorouter
 ```
 
-`express-fs-autorouter` uses Express 5, which needs Node.js 18 or later. Use it
-in an Express 5 app.
+`express-fs-autorouter` is an ES module and uses Express 5, which needs Node.js
+18 or later. Use it in an Express 5 app.
 
 ## Usage
 
@@ -46,27 +46,32 @@ directory to search for `.js` handler files. (If you pass no path, it will use
 `process.cwd()`.)
 
 ``` js
-const { resolve } = require("path");
-const express = require("express");
-const autoRouter = require("express-fs-autorouter");
+import { fileURLToPath } from "node:url";
+import express from "express";
+import autoRouter from "express-fs-autorouter";
 
 const app = express();
 
 // auto-routing
-const apiDir = resolve(__dirname, "api");
+const apiDir = fileURLToPath(new URL("api", import.meta.url));
 app.use(autoRouter(apiDir));
 
 // start server
 app.listen(8080);
 ```
 
-In each handler file, export a connect-/Express-style handler function:
+In each handler file, export a connect-/Express-style handler function as the
+default export:
 
 ``` js
-module.exports = (req, res) => {
+export default (req, res) => {
   res.send("Hello, World!");
 };
 ```
+
+Handler files can also be CommonJS modules that set `module.exports` to the
+handler. Requests that arrive before every handler file has loaded wait for
+them.
 
 Handlers can be `async`. As in any Express 5 app, if an `async` handler throws
 or returns a rejected promise, the error goes to your error-handling middleware.
@@ -78,10 +83,10 @@ will not work with parameterized folders like in `/accounts/[id]/index.js`:
 [express-bug]: https://github.com/expressjs/express/issues/696
 
 ``` js
-const express = require("express");
+import express from "express";
 
 const handler = express();
-module.exports = handler;
+export default handler;
 
 handler
   // match every path, including the sub-app's own root

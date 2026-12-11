@@ -5,7 +5,10 @@
     "type": "git",
     "url": "https://github.com/chriscalo/express-fs-autorouter"
   },
-  "main": "index.js",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
   "scripts": {
     "test": "node --test test/autorouter.test.js"
   },

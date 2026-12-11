@@ -1,3 +1,3 @@
-module.exports = async (req, res) => {
+export default async (req, res) => {
   throw new Error("async handler failed");
 };
