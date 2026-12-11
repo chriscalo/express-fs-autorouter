@@ -31,30 +31,21 @@ export default function autoRouter(dir = process.cwd(), options) {
   const filePaths = globby.sync(pattern);
   
   const app = express();
-  const router = express.Router();
   
-  // Handler files load with import(), which is asynchronous, so requests that
-  // arrive before every handler has loaded wait for them.
-  const routesLoaded = addRoutes(router, filePaths);
-  app.use(async function waitForRoutes(req, res, next) {
-    await routesLoaded;
-    next();
-  });
-  app.use(router);
+  // Routes go on the app right away, in file order, so they run before any
+  // middleware the caller adds to the returned app, and the app's param()
+  // callbacks apply to them. Handler files load with import(), which is
+  // asynchronous, so each route waits for its own file to load.
+  for (const filePath of filePaths) {
+    const handlerLoaded = importHandler(filePath);
+    const browserPath = toBrowserPath(filePath, dir);
+    app.all(browserPath, async function fileHandler(req, res, next) {
+      const handler = await handlerLoaded;
+      return handler(req, res, next);
+    });
+  }
   
   return app;
-  
-  async function addRoutes(router, filePaths) {
-    const routes = await Promise.all(filePaths.map(async (filePath) => ({
-      filePath,
-      browserPath: toBrowserPath(filePath, dir),
-      handler: await importHandler(filePath),
-    })));
-    
-    for (const { browserPath, handler } of routes) {
-      router.all(browserPath, handler);
-    }
-  }
 }
 
 export { autoRouter };
@@ -63,7 +54,11 @@ export { autoRouter };
 // (`module.exports`); either way, import() puts the handler on `default`.
 async function importHandler(filePath) {
   const handlerModule = await import(pathToFileURL(filePath).href);
-  return handlerModule.default;
+  const handler = handlerModule.default;
+  if (typeof handler !== "function") {
+    throw new TypeError(`${filePath} must export a handler function`);
+  }
+  return handler;
 }
 
 function toBrowserPath(filePath, dir) {

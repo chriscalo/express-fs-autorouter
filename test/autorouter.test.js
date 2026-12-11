@@ -9,6 +9,33 @@ const apiDir = fileURLToPath(new URL("fixtures/api", import.meta.url));
 
 const JSON_CONTENT_TYPE = /json/;
 
+function requestFrom(port, method, path) {
+  return new Promise((done, fail) => {
+    const req = http.request({ host: "127.0.0.1", port, method, path });
+    req.on("response", (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => body += chunk);
+      res.on("end", () => {
+        const isJson = JSON_CONTENT_TYPE.test(res.headers["content-type"]);
+        done({
+          status: res.statusCode,
+          headers: res.headers,
+          body: isJson ? JSON.parse(body) : body,
+        });
+      });
+    });
+    req.on("error", fail);
+    req.end();
+  });
+}
+
+async function listen(app) {
+  const server = app.listen(0);
+  await new Promise((done) => server.once("listening", done));
+  return server;
+}
+
 describe("autoRouter() on Express 5", () => {
   let server;
   let port;
@@ -19,8 +46,7 @@ describe("autoRouter() on Express 5", () => {
     app.use((err, req, res, next) => {
       res.status(500).json({ error: err.message });
     });
-    server = app.listen(0);
-    await new Promise((done) => server.once("listening", done));
+    server = await listen(app);
     port = server.address().port;
   });
   
@@ -29,20 +55,7 @@ describe("autoRouter() on Express 5", () => {
   });
   
   function request(method, path) {
-    return new Promise((done, fail) => {
-      const req = http.request({ host: "127.0.0.1", port, method, path });
-      req.on("response", (res) => {
-        let body = "";
-        res.setEncoding("utf8");
-        res.on("data", (chunk) => body += chunk);
-        res.on("end", () => {
-          const isJson = JSON_CONTENT_TYPE.test(res.headers["content-type"]);
-          done({ status: res.statusCode, body: isJson ? JSON.parse(body) : body });
-        });
-      });
-      req.on("error", fail);
-      req.end();
-    });
+    return requestFrom(port, method, path);
   }
   
   it("maps index.js to the folder path", async () => {
@@ -121,5 +134,42 @@ describe("autoRouter() on Express 5", () => {
     const res = await request("GET", "/async-error");
     assert.equal(res.status, 500);
     assert.deepEqual(res.body, { error: "async handler failed" });
+  });
+});
+
+describe("the app autoRouter() returns", () => {
+  it("runs its param() callbacks for [name] folder routes", async () => {
+    const api = autoRouter(apiDir);
+    api.param("id", (req, res, next, id) => {
+      res.set("X-Account-Id", id);
+      next();
+    });
+    const server = await listen(api);
+    try {
+      const res = await requestFrom(server.address().port, "GET", "/accounts/42/");
+      assert.equal(res.status, 200);
+      assert.equal(res.headers["x-account-id"], "42");
+      assert.equal(res.body.handler, "account");
+    } finally {
+      server.close();
+    }
+  });
+  
+  it("runs its routes before middleware added to it afterward", async () => {
+    const api = autoRouter(apiDir);
+    api.use((req, res) => {
+      res.status(418).send("caller fallback");
+    });
+    const server = await listen(api);
+    try {
+      const { port } = server.address();
+      const login = await requestFrom(port, "GET", "/login");
+      assert.equal(login.status, 200);
+      assert.equal(login.body.handler, "login");
+      const nope = await requestFrom(port, "GET", "/nope");
+      assert.equal(nope.status, 418);
+    } finally {
+      server.close();
+    }
   });
 });
