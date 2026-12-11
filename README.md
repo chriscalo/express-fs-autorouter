@@ -10,7 +10,7 @@ Given a project directory of `.js` files like the following:
     ├── index.js
     ├── login.js
     └── accounts
-        └── index.js
+        ├── index.js
         └── [id]
             └── index.js
 ```
