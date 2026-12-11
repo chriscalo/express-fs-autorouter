@@ -13,5 +13,8 @@
   "dependencies": {
     "express": "^4.17.1",
     "globby": "^11.0.3"
+  },
+  "resolutions": {
+    "proxy-addr": "^2.0.8"
   }
 }
