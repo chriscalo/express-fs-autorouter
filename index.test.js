@@ -1,17 +1,14 @@
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import express from "express";
 import defaultExport, { autoRouter } from "./index.js";
 
-// The folder this file is in. `import.meta.dirname` says the same thing more
-// simply, but it needs Node.js 20.11, and this package supports Node.js 18.
-const HERE = dirname(fileURLToPath(import.meta.url));
-const API_DIR = join(HERE, "fixtures", "api");
-const SLOW_API_DIR = join(HERE, "fixtures", "slow-api");
-const BROKEN_API_SCRIPT = join(HERE, "fixtures", "serve-broken-api.js");
+const FIXTURES_DIR = join(import.meta.dirname, "fixtures");
+const API_DIR = join(FIXTURES_DIR, "api");
+const SLOW_API_DIR = join(FIXTURES_DIR, "slow-api");
+const BROKEN_API_SCRIPT = join(FIXTURES_DIR, "serve-broken-api.js");
 
 const JSON_CONTENT_TYPE = /json/;
 const ERROR_MESSAGE_LINE = /^Error: (?<message>.+)$/m;

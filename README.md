@@ -35,8 +35,8 @@ route paths treat as syntax, such as `(`, `)`, `*` or `:`.
 npm install express-fs-autorouter
 ```
 
-`express-fs-autorouter` is an ES module and uses Express 5, which needs Node.js
-18 or later. Use it in an Express 5 app.
+`express-fs-autorouter` is an ES module for Express 5 apps. It needs Node.js
+22.12 or later, or Node.js 20 from 20.19 on.
 
 ## Usage
 
@@ -55,8 +55,7 @@ app.use(autoRouter(apiDir));
 app.listen(8080);
 ```
 
-`import.meta.dirname` is the folder the current file is in. It needs Node.js
-20.11 or later.
+`import.meta.dirname` is the folder the current file is in.
 
 In each handler file, export a connect-/Express-style handler function as the
 default export:
