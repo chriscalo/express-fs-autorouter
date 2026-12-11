@@ -5,9 +5,15 @@
     "type": "git",
     "url": "https://github.com/chriscalo/express-fs-autorouter"
   },
-  "main": "index.js",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
   "scripts": {
-    "test": "node --test test/autorouter.test.js"
+    "test": "node --test index.test.js"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   },
   "author": {
     "name": "Chris Calo",

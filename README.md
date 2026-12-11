@@ -1,4 +1,5 @@
 # express-fs-autorouter
+
 File-based auto routing for Express
 
 Given a project directory of `.js` files like the following:
@@ -9,13 +10,13 @@ Given a project directory of `.js` files like the following:
     ├── index.js
     ├── login.js
     └── accounts
-        └── index.js
+        ├── index.js
         └── [id]
             └── index.js
 ```
 
-Passing the `api` directory to `express-fs-autorouter` will create an Express
-router to automatically map URL paths to corresponding files:
+Passing the `api` directory to `autoRouter()` returns an Express app that maps
+each URL path to its file:
 
 ``` text
 /               =>  api/index.js
@@ -31,13 +32,11 @@ route paths treat as syntax, such as `(`, `)`, `*` or `:`.
 ## Installation
 
 ``` sh
-yarn add express-fs-autorouter
-# OR
 npm install express-fs-autorouter
 ```
 
-`express-fs-autorouter` uses Express 5, which needs Node.js 18 or later. Use it
-in an Express 5 app.
+`express-fs-autorouter` is an ES module for Express 5 apps. It needs Node.js
+22.12 or later, or Node.js 20 from 20.19 on.
 
 ## Usage
 
@@ -46,47 +45,49 @@ directory to search for `.js` handler files. (If you pass no path, it will use
 `process.cwd()`.)
 
 ``` js
-const { resolve } = require("path");
-const express = require("express");
-const autoRouter = require("express-fs-autorouter");
+import { join } from "node:path";
+import express from "express";
+import autoRouter from "express-fs-autorouter";
 
 const app = express();
-
-// auto-routing
-const apiDir = resolve(__dirname, "api");
+const apiDir = join(import.meta.dirname, "api");
 app.use(autoRouter(apiDir));
-
-// start server
 app.listen(8080);
 ```
 
-In each handler file, export a connect-/Express-style handler function:
+`import.meta.dirname` is the folder the current file is in.
+
+In each handler file, export a connect-/Express-style handler function as the
+default export:
 
 ``` js
-module.exports = (req, res) => {
+export default function sayHello(req, res) {
   res.send("Hello, World!");
 };
 ```
 
+Handler files load in the background after `autoRouter()` returns. A request
+that arrives before its file has loaded waits for it. If a handler file fails to
+load, Node stops with that file’s error.
+
 Handlers can be `async`. As in any Express 5 app, if an `async` handler throws
 or returns a rejected promise, the error goes to your error-handling middleware.
 
-You can also export an `express()` subapp instance, which has the same
-`(req, res, next)` signature, but due to [how Express works][express-bug], this
-will not work with parameterized folders like in `/accounts/[id]/index.js`:
+You can also export an `express()` sub-app, which is itself a `(req, res, next)`
+handler. Because of [how Express works][express-bug], a sub-app doesn’t work in
+a parameterized folder like `/accounts/[id]/index.js`:
 
 [express-bug]: https://github.com/expressjs/express/issues/696
 
 ``` js
-const express = require("express");
+import express from "express";
 
 const handler = express();
-module.exports = handler;
+export default handler;
 
 handler
-  // match every path, including the sub-app's own root
+  // match every path, including the sub-app’s own root
   .route("/{*splat}")
-  // this example only handles GET requests
   .get((req, res) => {
     res.send("Hello, World!");
   });
