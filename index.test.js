@@ -1,16 +1,16 @@
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import defaultExport, { autoRouter } from "./index.js";
 
-const API_DIR = join(import.meta.dirname, "fixtures", "api");
-const BROKEN_API_SCRIPT = join(
-  import.meta.dirname,
-  "fixtures",
-  "serve-broken-api.js",
-);
+// The folder this file is in. `import.meta.dirname` says the same thing more
+// simply, but it needs Node.js 20.11, and this package supports Node.js 18.
+const HERE = dirname(fileURLToPath(import.meta.url));
+const API_DIR = join(HERE, "fixtures", "api");
+const BROKEN_API_SCRIPT = join(HERE, "fixtures", "serve-broken-api.js");
 
 const JSON_CONTENT_TYPE = /json/;
 const ERROR_MESSAGE_LINE = /^Error: (?<message>.+)$/m;
@@ -167,14 +167,14 @@ describe("routes from handler files", async () => {
 });
 
 describe("the app autoRouter() returns", () => {
-  test("runs its param() callbacks for [name] folder routes", async (t) => {
+  test("runs param() callbacks for [name] folder routes", async (context) => {
     const api = autoRouter(API_DIR);
     api.param("id", (req, res, next, id) => {
       res.set("X-Account-Id", id);
       next();
     });
     const server = await listen(api);
-    t.after(() => server.close());
+    context.after(() => server.close());
     const origin = originOf(server);
     
     const expected = { status: 200, accountId: "42" };
@@ -186,13 +186,13 @@ describe("the app autoRouter() returns", () => {
     assert.deepStrictEqual(actual, expected);
   });
   
-  test("runs its routes before middleware added afterward", async (t) => {
+  test("runs routes before middleware added afterward", async (context) => {
     const api = autoRouter(API_DIR);
     api.use((req, res) => {
       res.status(418).send("caller fallback");
     });
     const server = await listen(api);
-    t.after(() => server.close());
+    context.after(() => server.close());
     const origin = originOf(server);
     
     const expected = [200, 418];
