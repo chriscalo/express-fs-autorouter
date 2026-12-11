@@ -31,8 +31,6 @@ route paths treat as syntax, such as `(`, `)`, `*` or `:`.
 ## Installation
 
 ``` sh
-yarn add express-fs-autorouter
-# OR
 npm install express-fs-autorouter
 ```
 
