@@ -42,6 +42,9 @@ export default function autoRouter(dir = process.cwd(), options) {
     const routePath = toRoutePath(filePath, dir);
     app.all(routePath, async function handleOnceLoaded(req, res, next) {
       const handler = await handlerLoaded;
+      if (isErrorHandler(handler)) {
+        return next();
+      }
       return handler(req, res, next);
     });
   }
@@ -60,6 +63,15 @@ async function importHandler(filePath) {
     throw new TypeError(`${filePath} must export a handler function`);
   }
   return handler;
+}
+
+// Express tells an error handler from a request handler by how many parameters
+// it takes: `(error, req, res, next)` takes 4. Express never runs an error
+// handler that is a route’s only handler, so a file that exports one gets a
+// route that passes every request on. The route above takes 3 parameters so it
+// can wait for the file, so it has to check the handler itself.
+function isErrorHandler(handler) {
+  return handler.length > 3;
 }
 
 // A handler file that fails to load should stop the server at startup, like

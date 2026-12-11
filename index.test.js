@@ -10,6 +10,7 @@ import defaultExport, { autoRouter } from "./index.js";
 // simply, but it needs Node.js 20.11, and this package supports Node.js 18.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const API_DIR = join(HERE, "fixtures", "api");
+const SLOW_API_DIR = join(HERE, "fixtures", "slow-api");
 const BROKEN_API_SCRIPT = join(HERE, "fixtures", "serve-broken-api.js");
 
 const JSON_CONTENT_TYPE = /json/;
@@ -156,6 +157,12 @@ describe("routes from handler files", async () => {
     assert.deepStrictEqual(actual, expected);
   });
   
+  test("passes requests on when a file exports an error handler", async () => {
+    const expected = 404;
+    const actual = await statusOf(origin, "/error-handler");
+    assert.strictEqual(actual, expected);
+  });
+  
   test("sends an async handler's error to error middleware", async () => {
     const expected = {
       status: 500,
@@ -200,6 +207,18 @@ describe("the app autoRouter() returns", () => {
       await statusOf(origin, "/login"),
       await statusOf(origin, "/nope"),
     ];
+    assert.deepStrictEqual(actual, expected);
+  });
+});
+
+describe("a handler file that is still loading", () => {
+  test("makes a request wait for it, then handles it", async (context) => {
+    const server = await listen(autoRouter(SLOW_API_DIR));
+    context.after(() => server.close());
+    const origin = originOf(server);
+    
+    const expected = { status: 200, body: { handler: "slow" } };
+    const actual = await request(origin, "GET", "/slow");
     assert.deepStrictEqual(actual, expected);
   });
 });
