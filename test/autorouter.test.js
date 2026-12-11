@@ -1,6 +1,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import autoRouter from "../index.js";
@@ -8,6 +9,8 @@ import autoRouter from "../index.js";
 const apiDir = fileURLToPath(new URL("fixtures/api", import.meta.url));
 
 const JSON_CONTENT_TYPE = /json/;
+const BROKEN_HANDLER_ERROR = /broken handler file/;
+const STILL_RUNNING = /still running/;
 
 function requestFrom(port, method, path) {
   return new Promise((done, fail) => {
@@ -171,5 +174,17 @@ describe("the app autoRouter() returns", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe("a handler file that fails to load", () => {
+  it("stops Node, even when a request is waiting on it", () => {
+    const script = fileURLToPath(
+      new URL("fixtures/serve-broken-api.js", import.meta.url),
+    );
+    const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.stdout, STILL_RUNNING);
+    assert.match(result.stderr, BROKEN_HANDLER_ERROR);
   });
 });

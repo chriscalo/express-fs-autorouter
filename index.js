@@ -38,6 +38,11 @@ export default function autoRouter(dir = process.cwd(), options) {
   // asynchronous, so each route waits for its own file to load.
   for (const filePath of filePaths) {
     const handlerLoaded = importHandler(filePath);
+    // If the file fails to load, stop Node at startup as a failed require()
+    // did, even when a request waiting on it would otherwise catch the error.
+    handlerLoaded.catch((error) => {
+      throw error;
+    });
     const browserPath = toBrowserPath(filePath, dir);
     app.all(browserPath, async function fileHandler(req, res, next) {
       const handler = await handlerLoaded;
