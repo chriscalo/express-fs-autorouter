@@ -1,6 +1,6 @@
 // Serves broken-api/, whose one handler file fails to load, and sends a request
 // while that file is still loading. If Node keeps running anyway, this prints
-// "still running" after 2 seconds and exits without an error.
+// `still running` after 2 seconds and exits without an error.
 import { join } from "node:path";
 import express from "express";
 import autoRouter from "../index.js";

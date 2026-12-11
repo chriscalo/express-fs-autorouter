@@ -35,7 +35,7 @@ export default function autoRouter(dir = process.cwd(), options) {
   
   // Each route goes on the app now, in file order, without waiting for its
   // file to load. That keeps the routes ahead of any middleware the caller adds
-  // to the returned app, and lets the app's param() callbacks run for them.
+  // to the returned app, and lets the app’s param() callbacks run for them.
   for (const filePath of filePaths) {
     const handlerLoaded = importHandler(filePath);
     stopNodeIfRejected(handlerLoaded);
