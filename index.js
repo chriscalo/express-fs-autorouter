@@ -19,15 +19,11 @@ const BACKSLASHES = /\\/g;
 const ROUTE_PATH_SYNTAX = /[:*?+!(){}[\]\\]/g;
 
 export default function autoRouter(dir = process.cwd(), options) {
-  
-  options = {
+  const { pattern } = {
     ...defaults,
     ...options,
   };
-  
-  const pattern = join(dir, options.pattern);
-  
-  const filePaths = globby.sync(pattern);
+  const filePaths = globby.sync(join(dir, pattern));
   
   const app = express();
   
