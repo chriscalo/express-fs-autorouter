@@ -10,7 +10,7 @@
     ".": "./index.js"
   },
   "scripts": {
-    "test": "node --test test/autorouter.test.js"
+    "test": "node --test index.test.js"
   },
   "author": {
     "name": "Chris Calo",

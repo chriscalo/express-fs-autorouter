@@ -2,7 +2,7 @@
 // file while it loads. Prints "still running" if Node doesn't stop.
 import express from "express";
 import { fileURLToPath } from "node:url";
-import autoRouter from "../../index.js";
+import autoRouter from "../index.js";
 
 const dir = fileURLToPath(new URL("broken-api", import.meta.url));
 const app = express();

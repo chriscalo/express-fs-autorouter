@@ -4,7 +4,7 @@ import http from "node:http";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import autoRouter from "../index.js";
+import autoRouter from "./index.js";
 
 const apiDir = fileURLToPath(new URL("fixtures/api", import.meta.url));
 
