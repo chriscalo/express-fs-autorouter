@@ -5,7 +5,7 @@ import { join } from "node:path";
 import express from "express";
 import defaultExport, { autoRouter } from "./index.js";
 
-const FIXTURES_DIR = join(import.meta.dirname, "fixtures");
+const FIXTURES_DIR = join(import.meta.dirname, "index.test.fixtures");
 const API_DIR = join(FIXTURES_DIR, "api");
 const SLOW_API_DIR = join(FIXTURES_DIR, "slow-api");
 const BROKEN_API_SCRIPT = join(FIXTURES_DIR, "serve-broken-api.js");
