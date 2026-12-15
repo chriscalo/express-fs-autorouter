@@ -36,7 +36,7 @@ npm install express-fs-autorouter
 ```
 
 `express-fs-autorouter` is an ES module for Express 5 apps. It needs Node.js
-24.14 or later.
+24.14 or later (on Node.js 25, 25.4 or later).
 
 ## Usage
 
